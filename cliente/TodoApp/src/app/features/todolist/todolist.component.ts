@@ -1,41 +1,113 @@
-import { Component, inject } from '@angular/core';
-import { TaskService } from '../../core/service/task-service.service';
-import { Task } from '../../core/interface/task-service';
+import { Component, inject, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { finalize } from 'rxjs';
+import { Task } from '../../core/models/task.model';
+import { TaskService } from '../../core/service/task.service';
 
 @Component({
   selector: 'app-todolist',
   standalone: true,
   imports: [FormsModule],
   templateUrl: './todolist.component.html',
-  styleUrl: './todolist.component.css'
+  styleUrl: './todolist.component.css',
 })
-export class TodolistComponent {
-  private taskServices = inject(TaskService);
+export class TodolistComponent implements OnInit {
+  private readonly taskService = inject(TaskService);
 
-  TaskList: Task[] = [];
-  Task: string = '';
-  boolean: boolean = true;
+  tasks: Task[] = [];
+  newTask = '';
+  editingTaskId: number | null = null;
+  editDraft = '';
+  isLoading = false;
+  errorMessage: string | null = null;
 
-  ngOnInit() {
-    this.taskServices.getTask().subscribe(T => (this.TaskList = T));
+  ngOnInit(): void {
+    this.loadTasks();
   }
 
-  createTask() {
-    this.taskServices.postTask(this.Task).subscribe(T => this.TaskList = T);
+  loadTasks(): void {
+    this.isLoading = true;
+    this.errorMessage = null;
+
+    this.taskService
+      .getTasks()
+      .pipe(finalize(() => (this.isLoading = false)))
+      .subscribe({
+        next: (tasks) => (this.tasks = tasks),
+        error: () => (this.errorMessage = 'No se pudieron cargar las tareas.'),
+      });
   }
 
-  deleteTask(id: number) {
-    this.taskServices.deleteTask(id).subscribe(T => this.TaskList = T);
+  createTask(): void {
+    const task = this.newTask.trim();
+    if (!task) {
+      this.errorMessage = 'La tarea no puede estar vacía.';
+      return;
+    }
+
+    this.isLoading = true;
+    this.errorMessage = null;
+
+    this.taskService
+      .createTask({ task })
+      .pipe(finalize(() => (this.isLoading = false)))
+      .subscribe({
+        next: (created) => {
+          this.tasks = [...this.tasks, created];
+          this.newTask = '';
+        },
+        error: () => (this.errorMessage = 'No se pudo crear la tarea.'),
+      });
   }
 
-
-  put() {
-    this.boolean = false;
+  startEdit(task: Task): void {
+    this.editingTaskId = task.id;
+    this.editDraft = task.task;
+    this.errorMessage = null;
   }
 
-  putTask(id: number, task: string) {
-    this.taskServices.updateTask(id, task).subscribe(T => this.TaskList = T);
-    this.boolean = true;
+  cancelEdit(): void {
+    this.editingTaskId = null;
+    this.editDraft = '';
+  }
+
+  saveEdit(id: number): void {
+    const task = this.editDraft.trim();
+    if (!task) {
+      this.errorMessage = 'La tarea no puede estar vacía.';
+      return;
+    }
+
+    this.isLoading = true;
+    this.errorMessage = null;
+
+    this.taskService
+      .updateTask(id, { task })
+      .pipe(finalize(() => (this.isLoading = false)))
+      .subscribe({
+        next: (updated) => {
+          this.tasks = this.tasks.map((current) => (current.id === id ? updated : current));
+          this.cancelEdit();
+        },
+        error: () => (this.errorMessage = 'No se pudo actualizar la tarea.'),
+      });
+  }
+
+  deleteTask(id: number): void {
+    this.isLoading = true;
+    this.errorMessage = null;
+
+    this.taskService
+      .deleteTask(id)
+      .pipe(finalize(() => (this.isLoading = false)))
+      .subscribe({
+        next: () => {
+          this.tasks = this.tasks.filter((current) => current.id !== id);
+          if (this.editingTaskId === id) {
+            this.cancelEdit();
+          }
+        },
+        error: () => (this.errorMessage = 'No se pudo eliminar la tarea.'),
+      });
   }
 }

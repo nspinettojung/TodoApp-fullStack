@@ -1,0 +1,20 @@
+.todo-list {
+  max-width: 48rem;
+  margin: 2rem auto;
+}
+
+.create-form {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.create-form input {
+  flex: 1;
+  padding: 0.375rem 0.75rem;
+}
+
+.error {
+  color: #b00020;
+  margin-bottom: 1rem;
+}

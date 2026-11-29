@@ -1,7 +1,23 @@
-<section class="text-center">
-  <h1>Task</h1>
-  <input type="text" [(ngModel)]="Task" placeholder="Enter Task" />
-  <button (click)="createTask()">Crear Tarea</button>
+<section class="todo-list">
+  <h1>Tasks</h1>
+
+  <form class="create-form" (ngSubmit)="createTask()">
+    <input
+      type="text"
+      name="newTask"
+      [(ngModel)]="newTask"
+      placeholder="Enter task"
+      [disabled]="isLoading"
+    />
+    <button type="submit" [disabled]="isLoading">Crear tarea</button>
+  </form>
+
+  @if (errorMessage) {
+  <div class="error" role="alert">{{ errorMessage }}</div>
+  } @if (isLoading && tasks.length === 0) {
+  <p>Cargando...</p>
+  }
+
   <div class="table-responsive">
     <table class="table table-striped">
       <thead>
@@ -12,26 +28,29 @@
         </tr>
       </thead>
       <tbody>
-        @for (tarea of TaskList; track tarea.id) {
+        @for (task of tasks; track task.id) {
         <tr>
-          <td scope="row">{{ tarea.id }}</td>
+          <th scope="row">{{ task.id }}</th>
           <td>
-            <input
-              type="text"
-              [(ngModel)]="tarea.task"
-              [value]="tarea.task"
-              [disabled]="boolean"
-            />
-          </td>
-          <td>
-            <button (click)="put()">Editar</button>
-            <button (click)="deleteTask(tarea.id)">Eliminar</button>
-            @if(!boolean){
-            <ng-container>
-              <button (click)="putTask(tarea.id, tarea.task)">Guardar</button>
-            </ng-container>
+            @if (editingTaskId === task.id) {
+            <input type="text" [(ngModel)]="editDraft" [disabled]="isLoading" />
+            } @else {
+            <span>{{ task.task }}</span>
             }
           </td>
+          <td>
+            @if (editingTaskId === task.id) {
+            <button type="button" (click)="saveEdit(task.id)" [disabled]="isLoading">Guardar</button>
+            <button type="button" (click)="cancelEdit()" [disabled]="isLoading">Cancelar</button>
+            } @else {
+            <button type="button" (click)="startEdit(task)">Editar</button>
+            <button type="button" (click)="deleteTask(task.id)" [disabled]="isLoading">Eliminar</button>
+            }
+          </td>
+        </tr>
+        } @empty {
+        <tr>
+          <td colspan="3">No hay tareas todavía.</td>
         </tr>
         }
       </tbody>
